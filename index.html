@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WaterWise-AI — Control Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  @property --pct { syntax:'<number>'; inherits:true; initial-value:0; }
+
+  :root{
+    --bg:#070B13;
+    --panel:#0E1526;
+    --panel-2:#111A2E;
+    --border:rgba(45,235,216,0.14);
+    --accent:#2DEBD8;
+    --accent-dim:rgba(45,235,216,0.18);
+    --warn:#F2B84B;
+    --danger:#F2685A;
+    --low:#6C9CFF;
+    --text:#E7F3F2;
+    --text-dim:rgba(231,243,242,0.55);
+    --text-dim2:rgba(231,243,242,0.35);
+    --display:'Space Grotesk',sans-serif;
+    --body:'Inter',sans-serif;
+    --mono:'IBM Plex Mono',monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(45,235,216,0.07), transparent 60%),
+      radial-gradient(700px 500px at 0% 100%, rgba(108,156,255,0.06), transparent 60%),
+      var(--bg);
+    color:var(--text); font-family:var(--body); min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--accent); color:#04211E;}
+  h1,h2,h3{font-family:var(--display); font-weight:600; letter-spacing:-0.01em;}
+  .mono{font-family:var(--mono);}
+
+  /* ===== APP SHELL ===== */
+  .app{display:grid; grid-template-columns:224px 1fr; min-height:100vh;}
+  @media(max-width:860px){.app{grid-template-columns:1fr;}}
+
+  /* ---- Sidebar ---- */
+  .sidebar{
+    background:#080D18; border-right:1px solid var(--border); padding:24px 16px;
+    display:flex; flex-direction:column; gap:6px; position:sticky; top:0; height:100vh; overflow:auto;
+  }
+  @media(max-width:860px){.sidebar{position:relative; height:auto; flex-direction:row; overflow-x:auto; padding:14px 12px; border-right:none; border-bottom:1px solid var(--border);}}
+  .brand{display:flex; align-items:center; gap:10px; font-family:var(--display); font-weight:600; font-size:16px; padding:6px 10px 22px;}
+  @media(max-width:860px){.brand{display:none;}}
+  .brand-dot{width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px rgba(45,235,216,0.18);}
+  .navbtn{
+    display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:10px; cursor:pointer;
+    color:var(--text-dim); font-size:13.5px; font-weight:500; transition:all .2s; white-space:nowrap; border:1px solid transparent;
+  }
+  .navbtn svg{width:17px; height:17px; stroke:currentColor; flex-shrink:0;}
+  .navbtn:hover{color:var(--text); background:rgba(255,255,255,0.03);}
+  .navbtn.active{color:var(--accent); background:var(--accent-dim); border-color:var(--border);}
+
+  /* ---- Main ---- */
+  .main{padding:26px 32px 60px; max-width:1280px;}
+  @media(max-width:600px){.main{padding:20px 16px 44px;}}
+  .topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:30px; flex-wrap:wrap; gap:14px;}
+  .topbar h1{font-size:24px;}
+  .topbar .sub{color:var(--text-dim); font-size:13px; margin-top:4px;}
+  .status-pill{
+    display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--border);
+    padding:9px 16px; border-radius:999px; font-family:var(--mono); font-size:12px; color:var(--accent);
+  }
+  .pulse{width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 0 rgba(45,235,216,0.6); animation:pulse 2s infinite;}
+  @keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(45,235,216,0.5);} 70%{box-shadow:0 0 0 8px rgba(45,235,216,0);} 100%{box-shadow:0 0 0 0 rgba(45,235,216,0);} }
+  .clock{font-family:var(--mono); font-size:12px; color:var(--text-dim);}
+
+  .page{display:none; animation:fadeIn .5s ease;}
+  .page.active{display:block;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:22px;
+    box-shadow:0 0 0 1px rgba(255,255,255,0.01) inset;
+  }
+  .card-title{font-family:var(--mono); font-size:11px; letter-spacing:0.09em; text-transform:uppercase; color:var(--text-dim); margin-bottom:4px;}
+  .grid{display:grid; gap:18px;}
+  .g2{grid-template-columns:1fr 1fr;}
+  .g3{grid-template-columns:repeat(3,1fr);}
+  .g4{grid-template-columns:repeat(4,1fr);}
+  @media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr 1fr;}}
+  @media(max-width:600px){.g2,.g3,.g4{grid-template-columns:1fr;}}
+
+  /* ---- Gauge ---- */
+  .gauge-row{display:flex; gap:20px; flex-wrap:wrap; justify-content:space-around; align-items:center;}
+  .gauge-block{text-align:center;}
+  .gauge{
+    --pct:0; width:170px; height:170px; border-radius:50%; position:relative; margin:0 auto;
+    background:conic-gradient(from -220deg,
+      var(--g-color,var(--accent)) 0deg,
+      var(--g-color,var(--accent)) calc(var(--pct)*2.6deg),
+      rgba(255,255,255,0.07) calc(var(--pct)*2.6deg),
+      rgba(255,255,255,0.07) 260deg,
+      transparent 260deg, transparent 360deg);
+    filter:drop-shadow(0 0 16px var(--g-glow, rgba(45,235,216,0.35)));
+    transition:--pct 1.1s cubic-bezier(.2,.8,.2,1);
+  }
+  .gauge-inner{
+    position:absolute; inset:15px; border-radius:50%; background:#0A1120;
+    box-shadow:inset 0 0 24px rgba(0,0,0,0.55);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .gauge-inner .gv{font-family:var(--mono); font-size:26px; font-weight:600;}
+  .gauge-inner .gu{font-family:var(--mono); font-size:10px; color:var(--text-dim2); margin-top:2px;}
+  .gauge-cap{font-family:var(--mono); font-size:11.5px; color:var(--text-dim); margin-top:14px; text-transform:uppercase; letter-spacing:0.06em;}
+
+  /* ---- Stat cards ---- */
+  .stat-card{background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px 18px;}
+  .stat-card .s-lbl{font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.07em; color:var(--text-dim);}
+  .stat-card .s-val{font-family:var(--mono); font-size:24px; margin-top:8px; font-weight:600;}
+  .stat-card .s-delta{font-family:var(--mono); font-size:11px; margin-top:6px; color:var(--text-dim2);}
+
+  /* ---- Charts ---- */
+  .chart-wrap svg{width:100%; height:auto; display:block;}
+  .chart-line{fill:none; stroke:var(--accent); stroke-width:2; filter:drop-shadow(0 0 5px rgba(45,235,216,0.55));}
+  .chart-area{opacity:0.9;}
+  .chart-line2{fill:none; stroke:var(--low); stroke-width:1.6; stroke-dasharray:4 4; opacity:0.85;}
+
+  /* ---- Progress bars list ---- */
+  .plist .prow{display:flex; align-items:center; gap:12px; margin-bottom:14px;}
+  .plist .prow .plbl{width:120px; font-family:var(--mono); font-size:11.5px; color:var(--text-dim); flex-shrink:0;}
+  .ptrack{flex:1; height:8px; border-radius:5px; background:rgba(255,255,255,0.07); overflow:hidden;}
+  .pfill{height:100%; width:0%; border-radius:5px; background:linear-gradient(90deg,var(--accent),#7ffff0); transition:width 1.1s cubic-bezier(.2,.8,.2,1);}
+  .pval{width:40px; text-align:right; font-family:var(--mono); font-size:11.5px; color:var(--text-dim);}
+
+  /* ---- Controls (prediction page) ---- */
+  .field{margin-bottom:20px;}
+  .field label{display:flex; justify-content:space-between; font-family:var(--mono); font-size:12px; color:var(--text-dim); margin-bottom:8px;}
+  .field label b{color:var(--accent); font-weight:500;}
+  input[type=range]{width:100%; -webkit-appearance:none; height:3px; background:rgba(255,255,255,0.14); border-radius:3px; outline:none;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:15px; height:15px; border-radius:50%; background:var(--accent); cursor:pointer; box-shadow:0 0 0 4px rgba(45,235,216,0.2);}
+  input[type=range]::-moz-range-thumb{width:15px; height:15px; border:none; border-radius:50%; background:var(--accent); cursor:pointer;}
+  select{width:100%; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text); padding:10px 12px; border-radius:8px; font-family:var(--body); font-size:13.5px;}
+  .toggle-row{display:flex; gap:10px; margin-top:6px;}
+  .toggle{flex:1; text-align:center; padding:10px; border-radius:8px; border:1px solid var(--border); font-family:var(--mono); font-size:12px; cursor:pointer; color:var(--text-dim); transition:all .2s; user-select:none;}
+  .toggle.active{background:var(--accent); color:#04211E; border-color:var(--accent); font-weight:600;}
+
+  .status-badge{display:inline-flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px; padding:7px 14px; border-radius:999px; font-weight:500;}
+  .status-dot{width:7px; height:7px; border-radius:50%; background:currentColor;}
+  .explain-list{list-style:none; font-size:13px; color:var(--text-dim); margin-top:14px;}
+  .explain-list li{position:relative; padding-left:16px; margin-bottom:8px;}
+  .explain-list li::before{content:"›"; position:absolute; left:0; color:var(--accent);}
+
+  /* ---- Digital twin tank ---- */
+  .tank-wave{animation:waveMove 5.5s linear infinite;}
+  @keyframes waveMove{from{transform:translateX(0);} to{transform:translateX(-120px);}}
+  .btn{
+    display:inline-flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12.5px; font-weight:600;
+    padding:11px 18px; border-radius:9px; cursor:pointer; border:1px solid var(--border); background:var(--accent-dim); color:var(--accent);
+    transition:all .2s;
+  }
+  .btn:hover{background:var(--accent); color:#04211E;}
+  .btn.ghost{background:transparent; color:var(--text-dim);}
+  .btn.ghost:hover{background:rgba(255,255,255,0.05); color:var(--text);}
+  table.log{width:100%; border-collapse:collapse; margin-top:16px; font-family:var(--mono); font-size:12px;}
+  table.log th{text-align:left; color:var(--text-dim2); font-weight:500; padding-bottom:8px; text-transform:uppercase; font-size:10px; letter-spacing:0.06em;}
+  table.log td{padding:8px 0; border-top:1px solid rgba(255,255,255,0.06); color:var(--text-dim);}
+  table.log tr:first-child td{color:var(--text);}
+
+  /* ---- Comparison table ---- */
+  .compare-table{width:100%; border-collapse:collapse;}
+  .compare-table th{text-align:left; font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.07em; color:var(--text-dim2); padding-bottom:12px; font-weight:500;}
+  .compare-table td{padding:13px 0; border-top:1px solid rgba(255,255,255,0.06); vertical-align:middle;}
+  .method-name{font-family:var(--display); font-weight:600; font-size:13.5px;}
+  .row-waterwise .method-name{color:var(--accent);}
+  .bar-track{width:100%; height:8px; background:rgba(255,255,255,0.07); border-radius:5px; overflow:hidden;}
+  .bar-fill{height:100%; width:0%; border-radius:5px; transition:width 1.1s cubic-bezier(.2,.8,.2,1);}
+
+  /* ---- Model page ---- */
+  .hp-card{background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:16px 18px;}
+  .hp-card .k{font-family:var(--mono); font-size:12.5px; color:var(--accent); font-weight:500;}
+  .hp-card p{margin-top:6px; font-size:12.5px; color:var(--text-dim);}
+  .split-bar{display:flex; height:32px; border-radius:8px; overflow:hidden; margin-top:6px; border:1px solid var(--border);}
+  .split-train{width:0%; background:var(--accent); display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:11.5px; color:#04211E; font-weight:600; transition:width 1.2s ease;}
+  .split-test{flex:1; background:rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:11.5px; color:var(--text-dim);}
+  .fi-row{display:flex; align-items:center; gap:12px; margin-bottom:12px;}
+  .fi-name{width:130px; font-family:var(--mono); font-size:11.5px; color:var(--text-dim); flex-shrink:0;}
+  .fi-track{flex:1; height:9px; background:rgba(255,255,255,0.07); border-radius:5px; overflow:hidden;}
+  .fi-fill{height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#7ffff0); border-radius:5px; transition:width 1.1s cubic-bezier(.2,.8,.2,1);}
+  .fi-pct{width:36px; text-align:right; font-family:var(--mono); font-size:11.5px; color:var(--text-dim);}
+
+  /* ---- SDG page ---- */
+  .sdg-card{border-radius:14px; padding:20px; color:#04211E;}
+  .sdg-card .sdg-num{font-family:var(--display); font-size:24px; font-weight:700;}
+  .sdg-card h4{font-family:var(--display); font-size:13.5px; margin-top:6px;}
+  .sdg-card p{font-size:11.5px; margin-top:6px; opacity:0.85;}
+  .lim-grid{display:grid; grid-template-columns:1fr 1fr; gap:30px;}
+  @media(max-width:700px){.lim-grid{grid-template-columns:1fr;}}
+  .lim-grid h4{font-family:var(--mono); font-size:11.5px; text-transform:uppercase; letter-spacing:0.07em; color:var(--text-dim); margin-bottom:14px;}
+  .lim-grid ul{list-style:none;}
+  .lim-grid li{padding-left:16px; position:relative; margin-bottom:10px; font-size:13.5px; color:var(--text-dim);}
+  .lim-grid li::before{content:"—"; position:absolute; left:0; color:var(--accent);}
+
+  .section-gap{margin-top:20px;}
+  p.lede{color:var(--text-dim); font-size:13.5px; max-width:60ch; margin-top:6px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-dot"></span>WaterWise-AI</div>
+    <div class="navbtn active" data-page="overview">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
+      Overview
+    </div>
+    <div class="navbtn" data-page="prediction">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/></svg>
+      Prediction
+    </div>
+    <div class="navbtn" data-page="twin">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z"/><path d="M3 12h18M12 3c2.5 2.5 2.5 15.5 0 18M12 3c-2.5 2.5-2.5 15.5 0 18"/></svg>
+      Digital Twin
+    </div>
+    <div class="navbtn" data-page="compare">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      Comparison
+    </div>
+    <div class="navbtn" data-page="model">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>
+      Model
+    </div>
+    <div class="navbtn" data-page="notes">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg>
+      SDGs &amp; Notes
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="pageTitle">Overview</h1>
+        <div class="sub" id="pageSub">Live snapshot of demand, reservoir state, and system health.</div>
+      </div>
+      <div style="display:flex; gap:12px; align-items:center;">
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="status-pill"><span class="pulse"></span>SYSTEM NOMINAL</div>
+      </div>
+    </div>
+
+    <!-- ============ PAGE: OVERVIEW ============ -->
+    <section class="page active" id="page-overview">
+      <div class="grid g2">
+        <div class="card">
+          <div class="card-title">Live Readouts</div>
+          <div class="gauge-row" style="margin-top:14px;">
+            <div class="gauge-block">
+              <div class="gauge" id="ovGaugeDemand" style="--g-color:#2DEBD8; --g-glow:rgba(45,235,216,0.35);">
+                <div class="gauge-inner"><div class="gv" id="ovGaugeDemandVal">0</div><div class="gu">LITRES</div></div>
+              </div>
+              <div class="gauge-cap">Predicted demand</div>
+            </div>
+            <div class="gauge-block">
+              <div class="gauge" id="ovGaugeReservoir" style="--g-color:#6C9CFF; --g-glow:rgba(108,156,255,0.35);">
+                <div class="gauge-inner"><div class="gv" id="ovGaugeReservoirVal">0</div><div class="gu">LITRES</div></div>
+              </div>
+              <div class="gauge-cap">Reservoir level</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid" style="grid-template-columns:1fr 1fr; gap:14px; align-content:start;">
+          <div class="stat-card"><div class="s-lbl">Overuse status</div><div class="s-val" style="color:var(--accent);">Normal</div><div class="s-delta">vs. forecast, today</div></div>
+          <div class="stat-card"><div class="s-lbl">Fairness index</div><div class="s-val">0.94</div><div class="s-delta">demand fulfilled</div></div>
+          <div class="stat-card"><div class="s-lbl">Shortage (7d avg)</div><div class="s-val">12 L</div><div class="s-delta">↓ 8% vs. last week</div></div>
+          <div class="stat-card"><div class="s-lbl">Pump energy</div><div class="s-val">48 kWh</div><div class="s-delta">today's optimised supply</div></div>
+        </div>
+      </div>
+
+      <div class="grid g2 section-gap">
+        <div class="card chart-wrap">
+          <div class="card-title">Demand Forecast — 14 Day Trend</div>
+          <svg viewBox="0 0 400 160" id="chartDemand">
+            <defs><linearGradient id="gradDemand" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2DEBD8" stop-opacity="0.45"/><stop offset="100%" stop-color="#2DEBD8" stop-opacity="0"/>
+            </linearGradient></defs>
+            <path class="chart-area" fill="url(#gradDemand)" d=""/>
+            <path class="chart-line" d=""/>
+          </svg>
+        </div>
+        <div class="card chart-wrap">
+          <div class="card-title">Reservoir Level — 14 Day Trend</div>
+          <svg viewBox="0 0 400 160" id="chartReservoir">
+            <defs><linearGradient id="gradRes" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6C9CFF" stop-opacity="0.4"/><stop offset="100%" stop-color="#6C9CFF" stop-opacity="0"/>
+            </linearGradient></defs>
+            <path class="chart-area" fill="url(#gradRes)" d="" style="stroke:none;"/>
+            <path d="" style="fill:none; stroke:#6C9CFF; stroke-width:2; filter:drop-shadow(0 0 5px rgba(108,156,255,0.5));" class="line-res"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="card section-gap plist">
+        <div class="card-title">System Health</div>
+        <div style="margin-top:14px;">
+          <div class="prow"><div class="plbl">Data completeness</div><div class="ptrack"><div class="pfill" data-target="92"></div></div><div class="pval">92%</div></div>
+          <div class="prow"><div class="plbl">Model confidence</div><div class="ptrack"><div class="pfill" data-target="85"></div></div><div class="pval">85%</div></div>
+          <div class="prow"><div class="plbl">Capacity in use</div><div class="ptrack"><div class="pfill" data-target="67"></div></div><div class="pval">67%</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE: PREDICTION ============ -->
+    <section class="page" id="page-prediction">
+      <div class="grid g2">
+        <div class="card">
+          <div class="card-title">Input Conditions</div>
+          <div style="margin-top:16px;">
+            <div class="field"><label>Neighbourhood</label>
+              <select id="nbh"><option>Green Hollow</option><option>Riverside Court</option><option>Cedar Heights</option><option>Lakeview Terrace</option></select>
+            </div>
+            <div class="field"><label>Temperature <b id="tempOut">28°C</b></label><input type="range" id="temp" min="5" max="45" value="28"></div>
+            <div class="field"><label>Rainfall <b id="rainOut">10 mm</b></label><input type="range" id="rain" min="0" max="100" value="10"></div>
+            <div class="field"><label>Population <b id="popOut">2,200</b></label><input type="range" id="pop" min="200" max="5000" value="2200" step="50"></div>
+            <div class="field"><label>Previous-day usage <b id="prevOut">700 L</b></label><input type="range" id="prev" min="0" max="1500" value="700" step="10"></div>
+            <div class="field"><label>Day type</label>
+              <div class="toggle-row"><div class="toggle" id="toggleWeekend">Weekend</div><div class="toggle" id="toggleHoliday">Holiday</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Forecast Output</div>
+          <div class="gauge-row" style="margin-top:10px;">
+            <div class="gauge-block">
+              <div class="gauge" id="predGauge" style="--g-color:#2DEBD8; --g-glow:rgba(45,235,216,0.35);">
+                <div class="gauge-inner"><div class="gv" id="predGaugeVal">0</div><div class="gu">LITRES / DAY</div></div>
+              </div>
+              <div class="gauge-cap">Predicted demand</div>
+            </div>
+          </div>
+          <div style="text-align:center; margin-top:16px;">
+            <div class="status-badge" id="statusBadge"><span class="status-dot"></span><span id="statusText">NORMAL USAGE</span></div>
+          </div>
+          <ul class="explain-list" id="explainList"></ul>
+          <div class="mono" style="font-size:11px; color:var(--text-dim2); margin-top:14px;">Simplified in-browser approximation of the trained Random Forest model — for illustration only.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE: DIGITAL TWIN ============ -->
+    <section class="page" id="page-twin">
+      <div class="grid g2">
+        <div class="card" style="text-align:center;">
+          <div class="card-title" style="text-align:left;">Reservoir State</div>
+          <svg viewBox="0 0 160 190" style="width:180px; margin:14px auto 0;">
+            <defs><clipPath id="twinClip"><rect x="12" y="12" width="136" height="150" rx="12"/></clipPath></defs>
+            <rect x="12" y="12" width="136" height="150" rx="12" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+            <line x1="12" y1="42" x2="148" y2="42" stroke="rgba(255,255,255,0.1)" stroke-dasharray="3 4"/>
+            <line x1="12" y1="102" x2="148" y2="102" stroke="rgba(255,255,255,0.1)" stroke-dasharray="3 4"/>
+            <g clip-path="url(#twinClip)">
+              <rect id="twinWater" x="12" y="60" width="136" height="102" fill="#1FA593" style="transition:y 0.9s ease, height 0.9s ease;"/>
+              <path class="tank-wave" id="twinWaveTop" d="M12,60 Q37,50 62,60 T112,60 T162,60 V162 H12 Z" fill="rgba(45,235,216,0.55)" style="transition:transform 0.9s ease;"/>
+            </g>
+          </svg>
+          <div class="mono" style="font-size:11.5px; color:var(--text-dim); margin-top:10px;">Capacity 1,500 L · Safety reserve 225 L</div>
+          <div style="display:flex; gap:10px; justify-content:center; margin-top:18px;">
+            <div class="btn" id="runDayBtn">▶ Run next day</div>
+            <div class="btn ghost" id="resetTwinBtn">Reset reservoir</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Today's Decision</div>
+          <div class="grid g2" style="margin-top:14px;">
+            <div class="stat-card"><div class="s-lbl">Predicted demand</div><div class="s-val" id="twinDemand">— L</div></div>
+            <div class="stat-card"><div class="s-lbl">Optimised supply</div><div class="s-val" id="twinSupply">— L</div></div>
+            <div class="stat-card"><div class="s-lbl">Shortage</div><div class="s-val" id="twinShortage">— L</div></div>
+            <div class="stat-card"><div class="s-lbl">Pump energy</div><div class="s-val" id="twinEnergy">— kWh</div></div>
+          </div>
+          <div class="section-gap">
+            <div class="card-title">Simulation Log</div>
+            <table class="log" id="twinLog"><thead><tr><th>Day</th><th>Demand</th><th>Supply</th><th>Shortage</th><th>Reservoir After</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE: COMPARISON ============ -->
+    <section class="page" id="page-compare">
+      <div class="card">
+        <div class="card-title">Allocation Method Benchmark</div>
+        <p class="lede">Illustrative comparison of three allocation strategies on shortage, wastage, energy use, and fairness.</p>
+        <table class="compare-table section-gap" id="compareTable">
+          <thead><tr><th style="width:24%;">Method</th><th>Shortage</th><th>Wastage</th><th>Energy</th><th>Fairness</th></tr></thead>
+          <tbody>
+            <tr><td class="method-name">Equal Distribution</td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#F2685A;" data-target="62"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#F2685A;" data-target="40"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#F2B84B;" data-target="58"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#6C9CFF;" data-target="61"></div></div></td>
+            </tr>
+            <tr><td class="method-name">Proportional Distribution</td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#F2B84B;" data-target="44"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#F2B84B;" data-target="28"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#F2B84B;" data-target="50"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#6C9CFF;" data-target="77"></div></div></td>
+            </tr>
+            <tr class="row-waterwise"><td class="method-name">WaterWise-AI</td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#2DEBD8;" data-target="18"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#2DEBD8;" data-target="9"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#2DEBD8;" data-target="41"></div></div></td>
+              <td><div class="bar-track"><div class="bar-fill" style="background:#2DEBD8;" data-target="94"></div></div></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="mono" style="font-size:11.5px; color:var(--text-dim2); margin-top:14px;">Shortage, wastage, and energy are relative indices (lower is better). Fairness is demand fulfilment (higher is better).</div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE: MODEL ============ -->
+    <section class="page" id="page-model">
+      <div class="card">
+        <div class="card-title">Random Forest Regressor</div>
+        <p class="lede">300 decision trees vote on demand; averaging their forecasts gives a steadier answer than any single tree.</p>
+        <div class="grid g2 section-gap">
+          <div class="hp-card"><div class="k">n_estimators = 300</div><p>300 trees are trained; combining their forecasts smooths out individual errors.</p></div>
+          <div class="hp-card"><div class="k">random_state = 42</div><p>Fixes the random process so results are repeatable on the same data.</p></div>
+          <div class="hp-card"><div class="k">min_samples_leaf = 2</div><p>Prevents rules built around a single data point, reducing overfitting.</p></div>
+          <div class="hp-card"><div class="k">n_jobs = -1</div><p>Uses all available processor cores so training runs faster.</p></div>
+        </div>
+        <div class="section-gap">
+          <div class="card-title">Train / Test Split</div>
+          <div class="split-bar"><div class="split-train" id="splitTrain">80% train</div><div class="split-test">20% test</div></div>
+        </div>
+      </div>
+
+      <div class="grid g2 section-gap">
+        <div class="card">
+          <div class="card-title">Feature Importance</div>
+          <div id="fiList" class="section-gap"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Performance Metrics</div>
+          <div class="grid" style="grid-template-columns:1fr 1fr 1fr; gap:14px; margin-top:14px;">
+            <div class="stat-card"><div class="s-lbl">MAE</div><div class="s-val"><span class="count" data-target="32">0</span> L</div></div>
+            <div class="stat-card"><div class="s-lbl">RMSE</div><div class="s-val"><span class="count" data-target="47">0</span> L</div></div>
+            <div class="stat-card"><div class="s-lbl">R² score</div><div class="s-val">0.<span class="count" data-target="848">0</span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE: SDGs & NOTES ============ -->
+    <section class="page" id="page-notes">
+      <div class="card">
+        <div class="card-title">Global Goals</div>
+        <div class="grid g4 section-gap">
+          <div class="sdg-card" style="background:#26BDE2;"><div class="sdg-num">06</div><h4>Clean Water &amp; Sanitation</h4><p>Efficient, sustainable water management for every neighbourhood.</p></div>
+          <div class="sdg-card" style="background:#FD9D24;"><div class="sdg-num">11</div><h4>Sustainable Cities</h4><p>Smarter infrastructure for growing urban water networks.</p></div>
+          <div class="sdg-card" style="background:#BF8B2E;"><div class="sdg-num">12</div><h4>Responsible Consumption</h4><p>Cutting wastage by matching supply to actual need.</p></div>
+          <div class="sdg-card" style="background:#3F7E44;"><div class="sdg-num">13</div><h4>Climate Action</h4><p>Weather patterns are built directly into the forecast.</p></div>
+        </div>
+      </div>
+
+      <div class="card section-gap">
+        <div class="card-title">Honest Assessment</div>
+        <div class="lim-grid section-gap">
+          <div>
+            <h4>Today's prototype</h4>
+            <ul>
+              <li>Trained on a demonstration dataset, not live meters</li>
+              <li>Overuse detection is rule-based, not a trained anomaly model</li>
+              <li>Optimisation uses engineering constraints, not reinforcement learning</li>
+              <li>Pump energy uses a simplified coefficient, not full hydraulics</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Where it's headed</h4>
+            <ul>
+              <li>Live IoT flow sensors and real weather API data</li>
+              <li>Multiple reservoirs and neighbourhoods simulated together</li>
+              <li>A reinforcement-learning optimiser for long-term allocation</li>
+              <li>SHAP-based explanations alongside the rule-based summary</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+/* ===================== NAVIGATION ===================== */
+const titles = {
+  overview:['Overview','Live snapshot of demand, reservoir state, and system health.'],
+  prediction:['Prediction','Set conditions and forecast tomorrow’s water demand.'],
+  twin:['Digital Twin','Step the simulation forward and watch the reservoir respond.'],
+  compare:['Comparison','Benchmark WaterWise-AI against simpler allocation methods.'],
+  model:['Model','Inside the Random Forest regressor and its performance.'],
+  notes:['SDGs & Notes','Impact context, honest limitations, and what comes next.']
+};
+document.querySelectorAll('.navbtn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.navbtn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    const key = btn.dataset.page;
+    document.getElementById('page-'+key).classList.add('active');
+    document.getElementById('pageTitle').textContent = titles[key][0];
+    document.getElementById('pageSub').textContent = titles[key][1];
+    animatePage(key);
+  });
+});
+
+/* ===================== CLOCK ===================== */
+function tickClock(){
+  const d=new Date();
+  document.getElementById('clock').textContent = d.toLocaleTimeString([], {hour12:false});
+}
+tickClock(); setInterval(tickClock,1000);
+
+/* ===================== CHART HELPER ===================== */
+function buildPath(data,w,h,pad){
+  const max=Math.max(...data), min=Math.min(...data), range=(max-min)||1;
+  const stepX=(w-2*pad)/(data.length-1);
+  const pts=data.map((d,i)=>[pad+i*stepX, h-pad-((d-min)/range)*(h-2*pad)]);
+  const line=pts.map((p,i)=>(i===0?'M':'L')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const area=line+` L${pts[pts.length-1][0].toFixed(1)},${h-pad} L${pts[0][0].toFixed(1)},${h-pad} Z`;
+  return {line,area};
+}
+const demandTrend=[420,460,505,478,532,610,588,540,602,652,701,682,724,690];
+const reservoirTrend=[1500,1440,1385,1420,1360,1288,1230,1268,1208,1140,1082,1128,1068,1010];
+
+function drawOverviewCharts(){
+  const d1=buildPath(demandTrend,400,160,16);
+  const svg1=document.getElementById('chartDemand');
+  svg1.querySelector('.chart-area').setAttribute('d',d1.area);
+  svg1.querySelector('.chart-line').setAttribute('d',d1.line);
+
+  const d2=buildPath(reservoirTrend,400,160,16);
+  const svg2=document.getElementById('chartReservoir');
+  svg2.querySelector('.chart-area').setAttribute('d',d2.area);
+  svg2.querySelector('.line-res').setAttribute('d',d2.line);
+}
+drawOverviewCharts();
+
+/* ===================== ANIMATE-ON-VIEW HELPERS ===================== */
+function setGauge(el, pct){ el.style.setProperty('--pct', Math.max(0,Math.min(100,pct))); }
+function animatePage(key){
+  if(key==='overview'){
+    setGauge(document.getElementById('ovGaugeDemand'),0);
+    setGauge(document.getElementById('ovGaugeReservoir'),0);
+    document.querySelectorAll('#page-overview .pfill').forEach(b=>b.style.width='0%');
+    requestAnimationFrame(()=>setTimeout(()=>{
+      setGauge(document.getElementById('ovGaugeDemand'), (690/900)*100);
+      document.getElementById('ovGaugeDemandVal').textContent='690';
+      setGauge(document.getElementById('ovGaugeReservoir'), (1010/1500)*100);
+      document.getElementById('ovGaugeReservoirVal').textContent='1,010';
+      document.querySelectorAll('#page-overview .pfill').forEach(b=>b.style.width=b.dataset.target+'%');
+    },80));
+  }
+  if(key==='prediction'){ setGauge(document.getElementById('predGauge'),0); requestAnimationFrame(()=>setTimeout(computeDemo,80)); }
+  if(key==='compare'){
+    document.querySelectorAll('#compareTable .bar-fill').forEach(b=>b.style.width='0%');
+    requestAnimationFrame(()=>setTimeout(()=>{
+      document.querySelectorAll('#compareTable .bar-fill').forEach(b=>b.style.width=b.dataset.target+'%');
+    },80));
+  }
+  if(key==='model'){
+    document.getElementById('splitTrain').style.width='0%';
+    document.querySelectorAll('.fi-fill').forEach(b=>b.style.width='0%');
+    document.querySelectorAll('#page-model .count').forEach(c=>c.textContent='0');
+    requestAnimationFrame(()=>setTimeout(()=>{
+      document.getElementById('splitTrain').style.width='80%';
+      document.querySelectorAll('.fi-fill').forEach(b=>b.style.width=b.dataset.target+'%');
+      runCounters(document.querySelectorAll('#page-model .count'));
+    },80));
+  }
+}
+
+/* Feature importance build */
+const features=[{name:'Previous usage',val:34},{name:'Temperature',val:22},{name:'Population',val:18},{name:'Rainfall',val:14},{name:'Weekend',val:7},{name:'Holiday',val:5}];
+const fiList=document.getElementById('fiList');
+fiList.innerHTML=features.map(f=>`
+  <div class="fi-row">
+    <div class="fi-name">${f.name}</div>
+    <div class="fi-track"><div class="fi-fill" data-target="${f.val}"></div></div>
+    <div class="fi-pct">${f.val}%</div>
+  </div>`).join('');
+
+/* Count-up */
+function runCounters(nodeList){
+  nodeList.forEach(el=>{
+    const target=parseInt(el.dataset.target,10);
+    let cur=0; const step=Math.max(1,Math.round(target/40));
+    const t=setInterval(()=>{ cur+=step; if(cur>=target){cur=target; clearInterval(t);} el.textContent=cur; },20);
+  });
+}
+
+/* ===================== PREDICTION PAGE LOGIC ===================== */
+const temp=document.getElementById('temp'), rain=document.getElementById('rain'),
+      pop=document.getElementById('pop'), prev=document.getElementById('prev');
+const tempOut=document.getElementById('tempOut'), rainOut=document.getElementById('rainOut'),
+      popOut=document.getElementById('popOut'), prevOut=document.getElementById('prevOut');
+const toggleWeekend=document.getElementById('toggleWeekend'), toggleHoliday=document.getElementById('toggleHoliday');
+let isWeekend=false, isHoliday=false;
+toggleWeekend.addEventListener('click',()=>{isWeekend=!isWeekend; toggleWeekend.classList.toggle('active'); computeDemo();});
+toggleHoliday.addEventListener('click',()=>{isHoliday=!isHoliday; toggleHoliday.classList.toggle('active'); computeDemo();});
+
+const predGauge=document.getElementById('predGauge'), predGaugeVal=document.getElementById('predGaugeVal'),
+      statusBadge=document.getElementById('statusBadge'), statusText=document.getElementById('statusText'),
+      explainList=document.getElementById('explainList');
+
+function fmt(n){ return Math.round(n).toLocaleString(); }
+
+function predictDemand(t,r,p,weekend,holiday){
+  let predicted = 260 + (t-18)*7 - r*1.3 + (p/1000)*95 + (weekend?35:0) + (holiday?55:0);
+  return Math.max(120, Math.round(predicted));
+}
+
+function computeDemo(){
+  const t=+temp.value, r=+rain.value, p=+pop.value, pv=+prev.value;
+  tempOut.textContent=t+'°C'; rainOut.textContent=r+' mm'; popOut.textContent=p.toLocaleString(); prevOut.textContent=pv.toLocaleString()+' L';
+
+  const predicted = predictDemand(t,r,p,isWeekend,isHoliday);
+  setGauge(predGauge,(predicted/900)*100);
+  predGaugeVal.textContent = fmt(predicted);
+
+  const diffPct=((pv-predicted)/predicted)*100;
+  let status='NORMAL USAGE', color='#2DEBD8';
+  if(diffPct>25){status='HIGH OVERUSE'; color='#F2685A';}
+  else if(diffPct>10){status='USAGE WARNING'; color='#F2B84B';}
+  else if(diffPct<-20){status='LOW USAGE'; color='#6C9CFF';}
+  statusText.textContent=status; statusBadge.style.color=color; statusBadge.style.background=color+'26';
+
+  const reasons=[];
+  if(t>=28) reasons.push(`High temperature (${t}°C) is pushing demand upward.`);
+  if(r<=15) reasons.push(`Low rainfall (${r}mm) increases reliance on supplied water.`);
+  if(p>=2800) reasons.push('A larger population base raises baseline demand.');
+  if(isWeekend) reasons.push('Weekend patterns typically add to household usage.');
+  if(isHoliday) reasons.push('Holiday activity can increase at-home water use.');
+  if(pv>predicted*1.1) reasons.push('Previous-day usage came in above the forecast.');
+  if(reasons.length===0) reasons.push('Conditions are close to typical for this neighbourhood.');
+  explainList.innerHTML=reasons.map(x=>`<li>${x}</li>`).join('');
+}
+[temp,rain,pop,prev].forEach(el=>el.addEventListener('input', computeDemo));
+computeDemo();
+
+/* ===================== DIGITAL TWIN PAGE LOGIC ===================== */
+const CAPACITY=1500, RESERVE=225;
+let reservoirLevel=1000, dayCount=0;
+const twinWater=document.getElementById('twinWater'), twinWaveTop=document.getElementById('twinWaveTop');
+const twinDemand=document.getElementById('twinDemand'), twinSupply=document.getElementById('twinSupply'),
+      twinShortage=document.getElementById('twinShortage'), twinEnergy=document.getElementById('twinEnergy');
+const twinLogBody=document.querySelector('#twinLog tbody');
+
+function renderTank(level){
+  const pctFull=Math.min(1, Math.max(0,level)/CAPACITY);
+  const boxTop=12, boxH=150;
+  const waterY=boxTop+boxH*(1-pctFull);
+  twinWater.setAttribute('y',waterY);
+  twinWater.setAttribute('height',boxH*pctFull);
+  twinWaveTop.style.transform=`translateY(${waterY-60}px)`;
+}
+renderTank(reservoirLevel);
+
+function runDay(){
+  dayCount++;
+  const t=15+Math.round(Math.random()*25), r=Math.round(Math.random()*60), p=1500+Math.round(Math.random()*2500);
+  const weekend=Math.random()>0.71, holiday=Math.random()>0.85;
+  const predicted=predictDemand(t,r,p,weekend,holiday);
+  const available=Math.max(0, reservoirLevel-RESERVE);
+  const supply=Math.min(predicted, available);
+  const shortage=Math.max(predicted-supply,0);
+  const energy=supply*0.08;
+  reservoirLevel=Math.max(0, reservoirLevel-supply + (Math.random()>0.6?Math.round(Math.random()*180):0)); // occasional refill
+  reservoirLevel=Math.min(CAPACITY, reservoirLevel);
+
+  twinDemand.textContent=fmt(predicted)+' L';
+  twinSupply.textContent=fmt(supply)+' L';
+  twinShortage.textContent=fmt(shortage)+' L';
+  twinEnergy.textContent=fmt(energy)+' kWh';
+  renderTank(reservoirLevel);
+
+  const row=document.createElement('tr');
+  row.innerHTML=`<td>Day ${dayCount}</td><td>${fmt(predicted)} L</td><td>${fmt(supply)} L</td><td>${fmt(shortage)} L</td><td>${fmt(reservoirLevel)} L</td>`;
+  twinLogBody.prepend(row);
+  while(twinLogBody.children.length>6) twinLogBody.removeChild(twinLogBody.lastChild);
+}
+document.getElementById('runDayBtn').addEventListener('click', runDay);
+document.getElementById('resetTwinBtn').addEventListener('click', ()=>{
+  reservoirLevel=1500; dayCount=0; renderTank(reservoirLevel);
+  twinDemand.textContent='— L'; twinSupply.textContent='— L'; twinShortage.textContent='— L'; twinEnergy.textContent='— kWh';
+  twinLogBody.innerHTML='';
+});
+
+/* Initial page animation */
+animatePage('overview');
+</script>
+</body>
+</html>
